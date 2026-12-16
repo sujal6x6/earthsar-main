@@ -39,7 +39,8 @@ function send_property_pdf($kind, $data, $pdf) {
                 ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
                 : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
         } else {
-            $mail->isMail();
+            error_log('Property PDF delivery: SMTP is not configured.');
+            return false;
         }
         $from = filter_var($config['MAIL_FROM'] ?? '', FILTER_VALIDATE_EMAIL)
             ?: (filter_var($user, FILTER_VALIDATE_EMAIL) ?: 'info@earthsar.in');
@@ -73,10 +74,16 @@ function send_property_pdf($kind, $data, $pdf) {
         $mail->Body = implode("\n", $lines);
         $mail->addStringAttachment($pdf, 'earthsar-' . ($kind === 'sale' ? 'sale' : 'rental') .
             '-property-' . $data['reference'] . '.pdf', 'base64', 'application/pdf');
-        return $mail->send();
+        $accepted = $mail->send();
+        if ($accepted) {
+            error_log('Property PDF accepted by SMTP (' . $kind . ', ' . $data['reference'] . ').');
+        }
+        return $accepted;
     } catch (\Throwable $err) {
-        // Do not log SMTP transcripts, credentials or submitted personal details.
-        error_log('Property PDF delivery failed (' . $kind . ', ' . ($smtpConfigured ? 'SMTP' : 'PHP mail') . ').');
+        // Log only numeric SMTP codes and the generated reference.
+        $smtpError = $mail->getSMTPInstance()->getError();
+        $code = (int)($smtpError['smtp_code'] ?? 0);
+        error_log('Property PDF SMTP failed (' . $kind . ', ' . $data['reference'] . ', code ' . $code . ').');
         return false;
     }
 }
