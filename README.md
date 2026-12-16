@@ -72,7 +72,7 @@ All accounts start hidden (the default list is empty). Facebook, Instagram, Link
 | `REVIEW_PHOTO_MAX_MB` | No | Largest photo a customer can upload. Default 5. |
 | `REVIEW_VIDEO_MAX_MB` | No | Largest video a customer can upload. Default 50. Consider using YouTube/Vimeo links for longer videos. |
 | `ADMIN_UPLOAD_MAX_MB` | No | Largest file an admin can upload to the gallery. Default 100. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Required for Node email delivery | SMTP settings from the mail provider. Use port 465 with `SMTP_SECURE=true`, or port 587 with `SMTP_SECURE=false`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Required for SMTP email delivery | SMTP settings from the mail provider. Use port 465 with `SMTP_SECURE=true`, or port 587 with `SMTP_SECURE=false`. |
 | `MAIL_FROM` | Recommended | Verified sender address for the client profile email. Defaults to `SMTP_USER`, then `info@earthsar.in`. |
 | `NODE_ENV` | On the live site | Set to `production`. This turns on secure cookies and HTTPS upgrades. |
 | `PORT` | No | Most hosts set this for you. Default 3000. |
@@ -83,7 +83,7 @@ RERA registration details are editable under **Admin → Website Settings → RE
 
 Node production uploads are stored outside the Git checkout in `~/.earthsar/uploads` so replacing a release does not delete videos and covers. Set `UPLOAD_DIR` to an absolute persistent directory to override this location (required for container hosts with ephemeral home directories). The app copies existing `public/uploads` files there without overwriting saved files when media is first served or uploaded. URLs remain `/uploads/...` and support video byte-range requests. Development and PHP hosting use `public/uploads`; preserve that directory across PHP deployments. Files already removed by a previous deployment must be recovered from backup or re-uploaded in Admin → Website Settings → Videos. The admin now reports missing video files and provides a playback preview.
 
-The **Client Profile** form is available at `/client-profile`, and the **Rent Your Property** form is available at `/rent-property`. Each creates an earthsar-branded PDF and emails it to `info@earthsar.in`; Node deployments need the SMTP variables above, while PHP deployments use the host's configured `mail()` transport and `MAIL_FROM`. Submitted details are emailed only and are not stored in the site database.
+The **Client Profile** form is available at `/client-profile`, and the **Rent Your Property** form is available at `/rent-property`. Each creates an earthsar-branded PDF and emails it to `info@earthsar.in`; Node deployments and PHP sale and rent forms use the SMTP variables above. PHP property forms fall back to the host's `mail()` transport only when no SMTP credentials are configured. Set `MAIL_FROM` to the authenticated mailbox or a sender authorized by your mail provider. The PHP client profile form still uses the host's `mail()` transport. Submitted details are emailed only and are not stored in the site database.
 
 **Adding a gallery item by link:** paste a direct HTTPS image/video URL in *Admin → Gallery → Paste a link*. YouTube and Vimeo links work for videos too.
 

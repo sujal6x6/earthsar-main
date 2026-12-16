@@ -2,6 +2,7 @@
 /* Rental property submission for the PHP deployment. */
 
 require_once __DIR__ . '/property-type.php';
+require_once __DIR__ . '/property-mail.php';
 
 function _rent_property_pdf_build($data) {
     $commercial = is_commercial_property($data['propertyType']);
@@ -98,23 +99,8 @@ function post_rent_property() {
     if ($enabled('rent') && (!preg_match('/^\d{1,10}$/', $data['rent']) || (int)$data['rent'] < 1)) $errors['rent'] = 'Enter the monthly rent amount in rupees.';
     if (($body['consent'] ?? false) !== true) $errors['consent'] = 'Please confirm that we may contact you about the property.';
     if ($errors) _pub_json_out(['error' => 'Check the highlighted fields.', 'fields' => $errors], 400);
-    if (!function_exists('mail')) _pub_json_out(['error' => 'Email delivery is not available. Please contact earthsar directly.'], 503);
-
     $pdf = _rent_property_pdf_build($data);
-    $boundary = 'earthsar_' . bin2hex(random_bytes(12));
-    $filename = 'earthsar-rental-property-' . $data['reference'] . '.pdf';
-    $from = filter_var($config['MAIL_FROM'] ?? 'info@earthsar.in', FILTER_VALIDATE_EMAIL) ?: 'info@earthsar.in';
-    $subject = '=?UTF-8?B?' . base64_encode('Rental property submission - ' . $data['name'] . ' - ' . $data['reference']) . '?=';
-    $headers = [
-        'From: earthsar <' . $from . '>', 'Reply-To: ' . $data['email'], 'MIME-Version: 1.0',
-        'Content-Type: multipart/mixed; boundary="' . $boundary . '"'
-    ];
-    $propertyDescription = $data['propertyType'] . ($commercial ? '' : ', ' . $data['bhk']);
-    $unitLine = $commercial && $data['houseNumber'] ? property_number_label($data['propertyType']) . ": {$data['houseNumber']}\r\n" : '';
-    $message = "A property was submitted for rent through earthsar.in.\r\n\r\nOwner: {$data['name']}\r\nPhone: {$data['phone']}\r\nEmail: {$data['email']}\r\nProperty: {$propertyDescription}\r\nFloor: {$data['floor']}\r\nArea: {$data['area']} sq ft\r\n{$unitLine}Address: {$data['address']}\r\nCity: {$data['city']}\r\nMonthly rent: INR {$data['rent']}\r\nReference: {$data['reference']}\r\n\r\nThe completed rental property details are attached as a PDF.";
-    $mailBody = "--{$boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n{$message}";
-    $mailBody .= "\r\n--{$boundary}\r\nContent-Type: application/pdf; name=\"{$filename}\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{$filename}\"\r\n\r\n" . chunk_split(base64_encode($pdf)) . "\r\n--{$boundary}--\r\n";
-    if (!@mail('info@earthsar.in', $subject, $mailBody, implode("\r\n", $headers))) {
+    if (!send_property_pdf('rent', $data, $pdf)) {
         _pub_json_out(['error' => 'The property details could not be emailed right now. Please try again or contact earthsar directly.'], 503);
     }
     _pub_json_out(['ok' => true, 'reference' => $data['reference']], 201);
