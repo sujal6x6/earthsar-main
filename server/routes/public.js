@@ -526,6 +526,28 @@ router.post("/sale-property", salePropertyLimiter, express.json({ limit: "20kb" 
   }
 });
 
+async function notifyEnquiry({ insertId, name, phone, email, topic, message }) {
+  const { host, port, secure, user, pass, from } = config.smtp;
+  if (!host || !user || !pass || !from) {
+    console.error("Enquiry saved without notification: SMTP is not configured", { insertId });
+    return;
+  }
+  const transport = nodemailer.createTransport({
+    host, port, secure, requireTLS: !secure, auth: { user, pass },
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000
+  });
+  await transport.sendMail({
+    from,
+    to: "info@earthsar.in",
+    replyTo: email ? { address: email } : undefined,
+    subject: `New website enquiry #${insertId} | earthsar`,
+    text: [
+      `Name: ${name}`, `Phone: ${phone}`, `Email: ${email || "Not provided"}`,
+      `Topic: ${topic || "Not provided"}`, "", "Message", message || "Not provided"
+    ].join("\n")
+  });
+}
+
 router.post("/enquiries", enquiryLimiter, express.json({ limit: "20kb" }), async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.status(201).json({ ok: true });
@@ -538,13 +560,15 @@ router.post("/enquiries", enquiryLimiter, express.json({ limit: "20kb" }), async
   if (email && !EMAIL_RE.test(email)) errors.email = "Enter a valid email address.";
   if (b.consent !== true) errors.consent = "Please confirm we may contact you.";
   if (Object.keys(errors).length) return res.status(400).json({ error: "Check the highlighted fields.", fields: errors });
-  await query("INSERT INTO enquiries (name, phone, email, topic, message) VALUES (?, ?, ?, ?, ?)", [
-    name,
-    phone,
-    email,
-    str(b.topic, 80),
-    str(b.message, 3000)
-  ]);
+  const topic = str(b.topic, 80);
+  const message = str(b.message, 3000);
+  const { insertId } = await query("INSERT INTO enquiries (name, phone, email, topic, message) VALUES (?, ?, ?, ?, ?)",
+    [name, phone, email, topic, message]);
+
+  // The saved enquiry stays available even if the mail provider is offline.
+  notifyEnquiry({ insertId, name, phone, email, topic, message }).catch(err => {
+    console.error("Enquiry notification failed", { insertId, code: err.code, responseCode: err.responseCode });
+  });
   res.status(201).json({ ok: true });
 });
 

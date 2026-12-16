@@ -8,6 +8,7 @@ if (!process.env.TEST_DATABASE_URL) {
   return;
 }
 process.env.NODE_ENV = "test";
+process.env.SMTP_HOST = ""; // Never send live enquiry notifications from the API suite.
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123";
 process.env.ADMIN_EMAIL = "";
